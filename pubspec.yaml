@@ -1,0 +1,18 @@
+name: saamep_root_runner
+description: Root-level Chrome launcher for the SAAMEP frontend.
+publish_to: none
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_dotenv: ^6.0.2
+  saamep_frontend:
+    path: frontend
+  supabase_flutter: ^2.18.4
+
+flutter:
+  uses-material-design: true
+  assets:
+    - .env

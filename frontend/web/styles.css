@@ -1,0 +1,30 @@
+:root {
+  color-scheme: light;
+  --saamep-canvas: #f5f7fb;
+  --saamep-surface: #ffffff;
+  --saamep-raised: #ffffff;
+  --saamep-accent: #1a66f5;
+  --saamep-text: #111827;
+  --saamep-muted: #4b5563;
+  --saamep-border: #cbd5e1;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: var(--saamep-canvas);
+  color: var(--saamep-text);
+}
+
+body {
+  min-width: 320px;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+::selection {
+  color: var(--saamep-text);
+  background: #dbeafe;
+}

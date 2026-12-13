@@ -1,0 +1,13 @@
+analyzer:
+  exclude:
+    - flutter/**
+    - backend/**
+    - build/**
+    - frontend/build/**
+    - web/**
+  errors:
+    avoid_web_libraries_in_flutter: ignore
+    deprecated_member_use: ignore
+    prefer_const_constructors: ignore
+    unnecessary_const: ignore
+    unnecessary_import: ignore

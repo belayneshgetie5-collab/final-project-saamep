@@ -1,0 +1,114 @@
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:provider/provider.dart';
+import 'package:sqflite/sqflite.dart';
+
+import 'core/constants/app_constants.dart';
+import 'core/errors/auth_failures.dart';
+import 'core/offline/offline_registration_sync_service.dart';
+import 'core/routing/app_router.dart';
+import 'core/theme/app_theme.dart';
+import 'features/auth/data/datasources/auth_local_sqflite_datasource.dart';
+import 'features/auth/data/datasources/auth_remote_datasource.dart';
+import 'features/auth/data/repositories/auth_repository_impl.dart';
+import 'features/auth/domain/repositories/auth_repository.dart';
+import 'features/auth/domain/usecases/login_usecase.dart';
+import 'features/auth/domain/usecases/logout_usecase.dart';
+import 'features/auth/domain/usecases/recover_password_usecase.dart';
+import 'features/auth/domain/usecases/register_user_usecase.dart';
+import 'features/auth/presentation/providers/auth_provider.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
+
+  final client = http.Client();
+  final AuthRepository repository = AuthRepositoryImpl(
+    remote: FirebaseAuthRemoteDataSource(
+      firebaseAuth: FirebaseAuth.instance,
+      httpClient: client,
+      apiBaseUrl: AppConstants.apiBaseUrl,
+    ),
+    local: AuthLocalSqfliteDataSource(),
+  );
+  runApp(SAAMEPApp(repository: repository));
+}
+
+class SAAMEPApp extends StatefulWidget {
+  const SAAMEPApp({super.key, required this.repository});
+
+  final AuthRepository repository;
+
+  @override
+  State<SAAMEPApp> createState() => _SAAMEPAppState();
+}
+
+class _SAAMEPAppState extends State<SAAMEPApp> {
+  late final AuthProvider _authProvider;
+  late final OfflineRegistrationSyncService _syncService;
+
+  @override
+  void initState() {
+    super.initState();
+    _authProvider = AuthProvider(
+      loginUseCase: LoginUseCase(widget.repository),
+      registerUserUseCase: RegisterUserUseCase(widget.repository),
+      recoverPasswordUseCase: RecoverPasswordUseCase(widget.repository),
+      logoutUseCase: LogoutUseCase(widget.repository),
+      repository: widget.repository,
+    );
+    _syncService = OfflineRegistrationSyncService(
+      connectivity: Connectivity(),
+      authRepository: widget.repository,
+      onSynchronized: _authProvider.onQueuedRegistrationsSynced,
+      onError: (error, stackTrace) {
+        debugPrint('Offline registration sync failed: $error');
+      },
+    );
+    unawaited(_startSyncService());
+  }
+
+  Future<void> _startSyncService() async {
+    try {
+      await _syncService.start();
+    } on PlatformException catch (error) {
+      debugPrint('Could not start offline sync listener: $error');
+    } on DatabaseException catch (error) {
+      debugPrint('Could not open offline registration queue: $error');
+    } on AuthFailure catch (error) {
+      debugPrint('Could not sync offline registrations: $error');
+    }
+  }
+
+  @override
+  void dispose() {
+    unawaited(_syncService.dispose());
+    _authProvider.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider.value(
+      value: _authProvider,
+      child: MaterialApp(
+        title: '${AppConstants.appName} | ${AppConstants.schoolName}',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        highContrastTheme: AppTheme.highContrastLight(),
+        highContrastDarkTheme: AppTheme.highContrastDark(),
+        themeMode: ThemeMode.system,
+        onGenerateRoute: AppRouter.onGenerateRoute,
+        home: const AuthGate(),
+      ),
+    );
+  }
+}
